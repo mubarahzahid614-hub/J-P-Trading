@@ -877,3 +877,24 @@ h1, h2, h3, h4 {
         grid-template-columns: 1fr;
     }
 }
+/* PWA install button */
+.install-btn {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    z-index: 200;
+    background: var(--red);
+    color: #fff;
+    border: none;
+    border-radius: 30px;
+    padding: 12px 20px;
+    font-family: inherit;
+    font-weight: 600;
+    font-size: 15px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, .25);
+    cursor: pointer;
+}
+
+    .install-btn:hover {
+        background: var(--red-dark);
+    }
