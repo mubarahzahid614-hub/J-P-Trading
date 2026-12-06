@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("JPTrading.Api")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+54effc518ad75399329f7ccf4f52cb6a8b681c45")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+0bcc697954b3c362886abe3c575b58e841364f59")]
 [assembly: System.Reflection.AssemblyProductAttribute("JPTrading.Api")]
 [assembly: System.Reflection.AssemblyTitleAttribute("JPTrading.Api")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
