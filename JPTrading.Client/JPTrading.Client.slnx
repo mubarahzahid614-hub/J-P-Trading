@@ -1,3 +1,4 @@
 <Solution>
+  <Project Path="../JPTrading.Api/JPTrading.Api.csproj" Id="97e44f09-7e40-4ec0-8b51-d8dd544dfcbf" />
   <Project Path="JPTrading.Client.csproj" />
 </Solution>
