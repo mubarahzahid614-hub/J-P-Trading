@@ -1,0 +1,11 @@
+﻿@host = https://localhost:7244
+
+### Login as admin
+# @name adminLogin
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@jptrading.com",
+  "password": "Admin@12345"
+}
