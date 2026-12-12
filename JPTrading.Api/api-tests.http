@@ -1,6 +1,19 @@
 ﻿@host = https://localhost:7244
 
-### Login as admin
+### ---------- B2: LOGIN ----------
+
+### Register a buyer
+POST {{host}}/api/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "Test Buyer",
+  "email": "test2@example.com",
+  "country": "Pakistan",
+  "password": "Test@1234"
+}
+
+### Login as admin (run this first for admin tests)
 # @name adminLogin
 POST {{host}}/api/auth/login
 Content-Type: application/json
@@ -9,3 +22,75 @@ Content-Type: application/json
   "email": "admin@jptrading.com",
   "password": "Admin@12345"
 }
+
+### Who am I (admin token)
+GET {{host}}/api/auth/me
+Authorization: Bearer {{adminLogin.response.body.$.token}}
+
+### Wrong password (should give 401)
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@jptrading.com",
+  "password": "wrong"
+}
+
+### ---------- B3: VEHICLES ----------
+
+### List all vehicles (public)
+GET {{host}}/api/vehicles
+
+### Search toyota (public)
+GET {{host}}/api/vehicles?search=toyota
+
+### SUVs, cheapest first (public)
+GET {{host}}/api/vehicles?bodyType=SUV&sort=low
+
+### One vehicle with auction notes (public)
+GET {{host}}/api/vehicles/1
+
+### Add a vehicle (admin)
+POST {{host}}/api/vehicles
+Authorization: Bearer {{adminLogin.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "make": "Nissan",
+  "model": "Serena",
+  "year": 2019,
+  "mileage": 41000,
+  "priceJpy": 1850000,
+  "fuelType": "Petrol",
+  "transmission": "Automatic",
+  "bodyType": "Van",
+  "color": "Silver",
+  "engineCc": 2000,
+  "location": "Tokyo",
+  "status": "Available",
+  "description": "Family van with sliding doors.",
+  "auctionHouse": "USS Tokyo",
+  "overallGrade": "4",
+  "exteriorGrade": "B",
+  "interiorGrade": "B",
+  "notes": [
+    { "japanese": "修復歴なし", "english": "No accident repair history" }
+  ]
+}
+
+### Change status of vehicle 1 to Sold (admin)
+PATCH {{host}}/api/vehicles/1/status
+Authorization: Bearer {{adminLogin.response.body.$.token}}
+Content-Type: application/json
+
+{ "status": "Sold" }
+
+### Delete vehicle 11, the one you just added (admin)
+DELETE {{host}}/api/vehicles/11
+Authorization: Bearer {{adminLogin.response.body.$.token}}
+
+### Add without token (should give 401)
+POST {{host}}/api/vehicles
+Content-Type: application/json
+
+{ "make": "X", "model": "Y", "year": 2020, "priceJpy": 1000 }
