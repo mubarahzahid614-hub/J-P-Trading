@@ -39,9 +39,9 @@
 
     private void Refresh() => InvokeAsync(StateHasChanged);
 
-    private void Logout()
+    private async Task Logout()
     {
-        Auth.Logout();
+        await Auth.LogoutAsync();
         Nav.NavigateTo("");
     }
 
