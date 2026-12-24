@@ -1,59 +1,131 @@
 ﻿@page "/admin/rates"
 @layout AdminLayout
-@inject CurrencyService CurrencySvc
+@inject CurrencyService Currency
+@inject ShopApi Shop
+@inject Microsoft.JSInterop.IJSRuntime JS
 
 <PageTitle>Currency Rates | J.P Trading</PageTitle>
 
 <h2>Currency Rates and Duty</h2>
-<p class="muted">Changes apply immediately on the vehicle pages and the currency converter.</p>
+<p class="muted">After you press Save on a row, the new rate shows on the vehicle pages and the converter.</p>
 
-<div class="card" style="margin-top:16px">
-    <div class="table-wrap">
-        <table class="table">
-            <thead><tr><th>Country</th><th>Currency</th><th>1 ¥ =</th><th>Duty %</th><th></th></tr></thead>
-            <tbody>
-                @foreach (var c in CurrencySvc.Countries)
-                {
-                    <tr>
-                        <td>@c.Name</td>
-                        <td>@c.Currency</td>
-                        <td><input type="number" step="any" class="form-control form-sm" @bind="c.RatePerJpy" /></td>
-                        <td><input type="number" step="any" class="form-control form-sm" @bind="c.DutyPercent" /></td>
-                        <td><button class="btn btn-danger btn-sm" @onclick="() => CurrencySvc.RemoveCountry(c)">Remove</button></td>
-                    </tr>
-                }
-            </tbody>
-        </table>
+@if (!string.IsNullOrEmpty(error))
+{
+    <div class="alert alert-error">@error</div>
+}
+@if (!string.IsNullOrEmpty(success))
+{
+    <div class="alert alert-info">@success</div>
+}
+
+@if (loading)
+{
+    <p class="muted">Loading...</p>
+}
+else
+{
+    <div class="card" style="margin-top:16px">
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th>Country</th><th>Currency</th><th>1 ¥ =</th><th>Duty %</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var c in rows)
+                    {
+                        <tr>
+                            <td>@c.Name</td>
+                            <td>@c.Currency</td>
+                            <td><input type="number" step="any" class="form-control form-sm" @bind="c.RatePerJpy" /></td>
+                            <td><input type="number" step="any" class="form-control form-sm" @bind="c.DutyPercent" /></td>
+                            <td class="actions">
+                                <button class="btn btn-navy btn-sm" @onclick="() => Save(c)">Save</button>
+                                <button class="btn btn-danger btn-sm" @onclick="() => Remove(c)">Remove</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
     </div>
-</div>
 
-<div class="card" style="margin-top:20px">
-    <h3>Add a country</h3>
+    <div class="card" style="margin-top:20px">
+        <h3>Add a country</h3>
 
-    @if (!string.IsNullOrEmpty(error))
-    {
-        <div class="alert alert-error">@error</div>
-    }
-
-    <div class="form-grid">
-        <div class="form-group"><label>Country name</label><input class="form-control" @bind="name" /></div>
-        <div class="form-group"><label>Currency code</label><input class="form-control" placeholder="e.g. PKR" @bind="code" /></div>
-        <div class="form-group"><label>Rate (1 ¥ =)</label><input type="number" step="any" class="form-control" @bind="rate" /></div>
-        <div class="form-group"><label>Duty %</label><input type="number" step="any" class="form-control" @bind="duty" /></div>
+        <div class="form-grid">
+            <div class="form-group"><label>Country name</label><input class="form-control" @bind="name" /></div>
+            <div class="form-group"><label>Currency code</label><input class="form-control" placeholder="e.g. PKR" @bind="code" /></div>
+            <div class="form-group"><label>Rate (1 ¥ =)</label><input type="number" step="any" class="form-control" @bind="rate" /></div>
+            <div class="form-group"><label>Duty %</label><input type="number" step="any" class="form-control" @bind="duty" /></div>
+        </div>
+        <button class="btn btn-primary" @onclick="Add" disabled="@busy">Add country</button>
     </div>
-    <button class="btn btn-primary" @onclick="Add">Add country</button>
-</div>
+}
 
 @code {
+    private List<Country> rows = new();
     private string name = "";
     private string code = "";
     private decimal rate;
     private decimal duty;
     private string error = "";
+    private string success = "";
+    private bool loading = true;
+    private bool busy;
 
-    private void Add()
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+        loading = false;
+    }
+
+    private async Task Load()
+    {
+        await Currency.ReloadAsync();
+
+        // Work on copies, so nothing changes until Save is pressed
+        rows = Currency.Countries.Select(c => new Country
+        {
+            Id = c.Id, Name = c.Name, Currency = c.Currency,
+            RatePerJpy = c.RatePerJpy, DutyPercent = c.DutyPercent
+        }).ToList();
+    }
+
+    private async Task Save(Country c)
     {
         error = "";
+        success = "";
+
+        var err = await Shop.UpdateCountryAsync(c);
+        if (err != null)
+        {
+            error = err;
+            return;
+        }
+
+        success = $"{c.Name} saved.";
+        await Load();
+    }
+
+    private async Task Remove(Country c)
+    {
+        error = "";
+        success = "";
+
+        if (!await JS.InvokeAsync<bool>("confirm", $"Remove {c.Name}?")) return;
+
+        var err = await Shop.DeleteCountryAsync(c.Id);
+        if (err != null)
+        {
+            error = err;
+            return;
+        }
+
+        await Load();
+    }
+
+    private async Task Add()
+    {
+        error = "";
+        success = "";
 
         if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(code) || rate <= 0)
         {
@@ -61,17 +133,24 @@
             return;
         }
 
-        CurrencySvc.AddCountry(new Country
+        busy = true;
+        var err = await Shop.AddCountryAsync(new Country
         {
-            Name = name.Trim(),
-            Currency = code.Trim().ToUpper(),
-            RatePerJpy = rate,
-            DutyPercent = duty
+            Name = name.Trim(), Currency = code.Trim().ToUpper(), RatePerJpy = rate, DutyPercent = duty
         });
+        busy = false;
+
+        if (err != null)
+        {
+            error = err;
+            return;
+        }
 
         name = "";
         code = "";
         rate = 0;
         duty = 0;
+        success = "Country added.";
+        await Load();
     }
 }
