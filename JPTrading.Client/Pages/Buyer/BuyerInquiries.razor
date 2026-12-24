@@ -1,7 +1,6 @@
 ﻿@page "/buyer/inquiries"
 @layout BuyerLayout
-@inject AuthService Auth
-@inject StoreService StoreSvc
+@inject ShopApi Shop
 
 <PageTitle>Inquiries | J.P Trading</PageTitle>
 
@@ -28,20 +27,25 @@
             <label>Message</label>
             <textarea class="form-control" rows="5" @bind="message"></textarea>
         </div>
-        <button class="btn btn-primary" @onclick="Send">Send inquiry</button>
+        <button class="btn btn-primary" @onclick="Send" disabled="@busy">@(busy ? "Sending..." : "Send inquiry")</button>
     </div>
 
     <div>
-        @if (!items.Any())
+        @if (loading)
+        {
+            <p class="muted">Loading...</p>
+        }
+        else if (!items.Any())
         {
             <div class="alert alert-info">No inquiries yet.</div>
         }
+
         @foreach (var i in items)
         {
             <div class="card" style="margin-bottom:14px">
                 <div class="row-between">
                     <b>@i.Subject</b>
-                    <span class="small muted">@i.CreatedAt.ToString("dd MMM yyyy")</span>
+                    <span class="small muted">@i.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")</span>
                 </div>
                 <p>@i.Message</p>
                 @if (string.IsNullOrEmpty(i.Reply))
@@ -62,16 +66,17 @@
     private string message = "";
     private string error = "";
     private string success = "";
+    private bool busy;
+    private bool loading = true;
     private List<Inquiry> items = new();
 
-    protected override void OnInitialized() => Load();
-
-    private void Load()
+    protected override async Task OnInitializedAsync()
     {
-        if (Auth.CurrentUser != null) items = StoreSvc.InquiriesFor(Auth.CurrentUser.Email);
+        items = await Shop.MyInquiriesAsync();
+        loading = false;
     }
 
-    private void Send()
+    private async Task Send()
     {
         error = "";
         success = "";
@@ -82,11 +87,19 @@
             return;
         }
 
-        var u = Auth.CurrentUser!;
-        StoreSvc.AddInquiry(u.Email, u.FullName, subject.Trim(), message.Trim());
+        busy = true;
+        var err = await Shop.SendInquiryAsync(subject.Trim(), message.Trim());
+        busy = false;
+
+        if (err != null)
+        {
+            error = err;
+            return;
+        }
+
         subject = "";
         message = "";
         success = "Your inquiry was sent.";
-        Load();
+        items = await Shop.MyInquiriesAsync();
     }
 }
