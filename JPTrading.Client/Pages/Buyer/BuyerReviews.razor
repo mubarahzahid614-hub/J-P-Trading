@@ -1,7 +1,6 @@
 ﻿@page "/buyer/reviews"
 @layout BuyerLayout
-@inject AuthService Auth
-@inject StoreService StoreSvc
+@inject ShopApi Shop
 
 <PageTitle>Reviews | J.P Trading</PageTitle>
 
@@ -11,7 +10,11 @@
     <div class="card">
         <h3>Write a review</h3>
 
-        @if (!delivered.Any())
+        @if (loading)
+        {
+            <p class="muted">Loading...</p>
+        }
+        else if (!reviewable.Any())
         {
             <div class="alert alert-info">You can review a vehicle after your order is delivered.</div>
         }
@@ -28,11 +31,11 @@
 
             <div class="form-group">
                 <label>Vehicle</label>
-                <select class="form-control" @bind="vehicle">
-                    <option value="">Select a delivered vehicle</option>
-                    @foreach (var o in delivered)
+                <select class="form-control" @bind="orderId">
+                    <option value="0">Select a delivered vehicle</option>
+                    @foreach (var o in reviewable)
                     {
-                        <option value="@o.VehicleTitle">@o.VehicleTitle (Order #@o.Id)</option>
+                        <option value="@o.Id">@o.VehicleTitle (Order #@o.Id)</option>
                     }
                 </select>
             </div>
@@ -50,63 +53,82 @@
                 <label>Comment</label>
                 <textarea class="form-control" rows="4" @bind="comment"></textarea>
             </div>
-            <button class="btn btn-primary" @onclick="Submit">Submit review</button>
+            <button class="btn btn-primary" @onclick="Submit" disabled="@busy">@(busy ? "Sending..." : "Submit review")</button>
         }
     </div>
 
     <div>
-        @if (!reviews.Any())
+        @if (!loading && !reviews.Any())
         {
             <div class="alert alert-info">You have not written any reviews yet.</div>
         }
+
         @foreach (var r in reviews)
         {
             <div class="card" style="margin-bottom:14px">
                 <b>@r.VehicleTitle</b>
                 <div class="stars">@(new string('★', r.Rating))@(new string('☆', 5 - r.Rating))</div>
                 <p>@r.Comment</p>
-                <span class="small muted">@r.CreatedAt.ToString("dd MMM yyyy")</span>
+                <span class="small muted">@r.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")</span>
             </div>
         }
     </div>
 </div>
 
 @code {
-    private List<Order> delivered = new();
+    private List<Order> reviewable = new();
     private List<Review> reviews = new();
-    private string vehicle = "";
+    private int orderId;
     private int rating = 5;
     private string comment = "";
     private string error = "";
     private string success = "";
+    private bool busy;
+    private bool loading = true;
 
-    protected override void OnInitialized() => Load();
-
-    private void Load()
+    protected override async Task OnInitializedAsync()
     {
-        var u = Auth.CurrentUser;
-        if (u == null) return;
-        delivered = StoreSvc.OrdersFor(u.Email).Where(o => o.Status == "Delivered").ToList();
-        reviews = StoreSvc.ReviewsFor(u.Email);
+        await Load();
+        loading = false;
     }
 
-    private void Submit()
+    private async Task Load()
+    {
+        var orders = await Shop.MyOrdersAsync();
+        reviews = await Shop.MyReviewsAsync();
+
+        var reviewedTitles = reviews.Select(r => r.VehicleTitle).ToHashSet();
+
+        reviewable = orders
+            .Where(o => o.Status == "Delivered" && !reviewedTitles.Contains(o.VehicleTitle))
+            .ToList();
+    }
+
+    private async Task Submit()
     {
         error = "";
         success = "";
 
-        if (vehicle == "" || string.IsNullOrWhiteSpace(comment))
+        if (orderId == 0 || string.IsNullOrWhiteSpace(comment))
         {
             error = "Please select a vehicle and write a comment.";
             return;
         }
 
-        var u = Auth.CurrentUser!;
-        StoreSvc.AddReview(u.Email, u.FullName, vehicle, rating, comment.Trim());
-        vehicle = "";
+        busy = true;
+        var err = await Shop.AddReviewAsync(orderId, rating, comment.Trim());
+        busy = false;
+
+        if (err != null)
+        {
+            error = err;
+            return;
+        }
+
+        orderId = 0;
         comment = "";
         rating = 5;
         success = "Thank you for your review.";
-        Load();
+        await Load();
     }
 }
