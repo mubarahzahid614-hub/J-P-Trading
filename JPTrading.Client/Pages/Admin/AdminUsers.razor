@@ -1,37 +1,64 @@
 ﻿@page "/admin/users"
 @layout AdminLayout
-@inject AuthService Auth
-@inject StoreService StoreSvc
+@inject ShopApi Shop
 @inject Microsoft.JSInterop.IJSRuntime JS
 
 <PageTitle>Users | J.P Trading</PageTitle>
 
 <h2>Registered Buyers</h2>
 
-<div class="card" style="margin-top:16px">
-    <div class="table-wrap">
-        <table class="table">
-            <thead><tr><th>Name</th><th>Email</th><th>Country</th><th>Orders</th><th></th></tr></thead>
-            <tbody>
-                @foreach (var u in Auth.Buyers)
-                {
-                    <tr>
-                        <td>@u.FullName</td>
-                        <td>@u.Email</td>
-                        <td>@u.Country</td>
-                        <td>@StoreSvc.OrdersFor(u.Email).Count</td>
-                        <td><button class="btn btn-danger btn-sm" @onclick="() => Remove(u)">Remove</button></td>
-                    </tr>
-                }
-            </tbody>
-        </table>
+@if (!string.IsNullOrEmpty(error))
+{
+    <div class="alert alert-error" style="margin-top:12px">@error</div>
+}
+
+@if (loading)
+{
+    <p class="muted" style="margin-top:12px">Loading...</p>
+}
+else if (!users.Any())
+{
+    <div class="alert alert-info" style="margin-top:12px">No buyers have registered yet.</div>
+}
+else
+{
+    <div class="card" style="margin-top:16px">
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th>Name</th><th>Email</th><th>Country</th><th>Orders</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var u in users)
+                    {
+                        <tr>
+                            <td>@u.FullName</td>
+                            <td>@u.Email</td>
+                            <td>@u.Country</td>
+                            <td>@u.OrderCount</td>
+                            <td><button class="btn btn-danger btn-sm" @onclick="() => Remove(u)">Remove</button></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
     </div>
-</div>
+}
 
 @code {
-    private async Task Remove(AppUser u)
+    private List<BuyerSummary> users = new();
+    private string error = "";
+    private bool loading = true;
+
+    protected override async Task OnInitializedAsync()
     {
-        if (await JS.InvokeAsync<bool>("confirm", $"Remove {u.FullName}?"))
-            Auth.RemoveBuyer(u.Email);
+        users = await Shop.GetUsersAsync();
+        loading = false;
+    }
+
+    private async Task Remove(BuyerSummary u)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", $"Remove {u.FullName}?")) return;
+
+        error = await Shop.RemoveUserAsync(u.Id) ?? "";
+        users = await Shop.GetUsersAsync();
     }
 }
