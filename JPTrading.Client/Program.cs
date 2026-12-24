@@ -1,23 +1,27 @@
+using JPTrading.Client;
+using JPTrading.Client.Services;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 
-namespace JPTrading.Client
-{
-    public class Program
-    {
-        public static async Task Main(string[] args)
-        {
-            var builder = WebAssemblyHostBuilder.CreateDefault(args);
-            builder.RootComponents.Add<App>("#app");
-            builder.RootComponents.Add<HeadOutlet>("head::after");
+var builder = WebAssemblyHostBuilder.CreateDefault(args);
+builder.RootComponents.Add<App>("#app");
+builder.RootComponents.Add<HeadOutlet>("head::after");
 
-            builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
-            builder.Services.AddScoped<JPTrading.Client.Services.AuthService>();
-            builder.Services.AddScoped<JPTrading.Client.Services.VehicleService>();
-            builder.Services.AddScoped<JPTrading.Client.Services.CurrencyService>();
-            builder.Services.AddScoped<JPTrading.Client.Services.StoreService>();
+// Address of the backend API (same as in JPTrading.Api launchSettings.json)
+const string ApiBaseUrl = "https://localhost:7244";
 
-            await builder.Build().RunAsync();
-        }
-    }
-}
+builder.Services.AddSingleton<TokenStore>();
+builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(ApiBaseUrl) });
+builder.Services.AddScoped<ApiClient>();
+builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<VehicleService>();
+builder.Services.AddScoped<CurrencyService>();
+builder.Services.AddScoped<ShopApi>();
+builder.Services.AddScoped<StoreService>(); // old dummy service, removed in Part B5-C
+
+var host = builder.Build();
+
+// Restore the login (if any) before the first page is shown
+await host.Services.GetRequiredService<AuthService>().InitializeAsync();
+
+await host.RunAsync();
