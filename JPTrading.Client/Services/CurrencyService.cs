@@ -58,15 +58,5 @@ public class CurrencyService
     public string Format(decimal jpy, Country? country = null)
         => $"{(country ?? Selected).Currency} {Convert(jpy, country):N0}";
 
-    // TEMPORARY: the old admin rates page still uses these. Removed in Part B5-C.
-    public void AddCountry(Country c) => Countries.Add(c);
-
-    public void RemoveCountry(Country c)
-    {
-        if (Countries.Count > 1)
-        {
-            Countries.Remove(c);
-            if (Selected == c) Selected = Countries[0];
-        }
-    }
+    
 }

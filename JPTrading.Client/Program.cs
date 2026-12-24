@@ -17,7 +17,6 @@ builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<VehicleService>();
 builder.Services.AddScoped<CurrencyService>();
 builder.Services.AddScoped<ShopApi>();
-builder.Services.AddScoped<StoreService>(); // old dummy service, removed in Part B5-C
 
 var host = builder.Build();
 

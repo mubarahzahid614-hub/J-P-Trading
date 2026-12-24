@@ -29,10 +29,6 @@ public class AuthService
     public bool IsLoggedIn => CurrentUser != null;
     public event Action? OnChange;
 
-    // TEMPORARY: old admin pages still use these. Removed in Part B5-C.
-    public List<AppUser> Buyers { get; } = new();
-    public void RemoveBuyer(string email) { }
-
     public AuthService(ApiClient api, TokenStore tokens, IJSRuntime js)
     {
         _api = api;
