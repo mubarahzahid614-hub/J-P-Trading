@@ -28,27 +28,35 @@
                 <InputText type="password" class="form-control" @bind-Value="model.Password" />
                 <ValidationMessage For="() => model.Password" />
             </div>
-            <button type="submit" class="btn btn-primary btn-block">Login</button>
+            <button type="submit" class="btn btn-primary btn-block" disabled="@busy">
+                @(busy ? "Please wait..." : "Login")
+            </button>
         </EditForm>
 
         <p class="auth-foot">New here? <a href="signup">Create an account</a></p>
-        <div class="alert alert-info" style="margin-top:16px">
-            Demo: admin@jptrading.com / admin123<br />
-            Demo: buyer@jptrading.com / buyer123
-        </div>
     </div>
 </div>
 
 @code {
     private LoginModel model = new();
     private string error = "";
+    private bool busy;
 
-    private void DoLogin()
+    private async Task DoLogin()
     {
-        if (Auth.Login(model.Email, model.Password))
-            Nav.NavigateTo(Auth.CurrentUser!.Role == "Admin" ? "admin" : "buyer");
-        else
-            error = "Wrong email or password.";
+        busy = true;
+        error = "";
+
+        var err = await Auth.LoginAsync(model.Email, model.Password);
+        busy = false;
+
+        if (err != null)
+        {
+            error = err;
+            return;
+        }
+
+        Nav.NavigateTo(Auth.CurrentUser!.Role == "Admin" ? "admin" : "buyer");
     }
 
     public class LoginModel
