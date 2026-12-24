@@ -1,13 +1,16 @@
 ﻿@page "/buyer/orders/{Id:int}"
 @layout BuyerLayout
-@inject AuthService Auth
-@inject StoreService StoreSvc
+@inject ShopApi Shop
 
 <PageTitle>Track Order | J.P Trading</PageTitle>
 
 <a href="buyer/orders">← Back to orders</a>
 
-@if (order == null)
+@if (loading)
+{
+    <p class="muted" style="margin-top:12px">Loading...</p>
+}
+else if (order == null)
 {
     <div class="alert alert-error" style="margin-top:12px">Order not found.</div>
 }
@@ -44,7 +47,7 @@ else
                 <tr><td>Price (JPY)</td><td>¥@order.PriceJpy.ToString("N0")</td></tr>
                 <tr><td>Country</td><td>@order.Country</td></tr>
                 <tr><td><b>Estimated total</b></td><td><b>@order.Currency @order.TotalLocal.ToString("N0")</b></td></tr>
-                <tr><td>Ordered on</td><td>@order.CreatedAt.ToString("dd MMM yyyy")</td></tr>
+                <tr><td>Ordered on</td><td>@order.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")</td></tr>
                 <tr><td>Status</td><td><StatusBadge Status="@order.Status" /></td></tr>
             </table>
 
@@ -60,12 +63,13 @@ else
     [Parameter] public int Id { get; set; }
 
     private Order? order;
+    private bool loading = true;
 
-    protected override void OnParametersSet()
+    protected override async Task OnParametersSetAsync()
     {
-        var o = StoreSvc.GetOrder(Id);
-        // a buyer can only see their own orders
-        order = (o != null && Auth.CurrentUser != null &&
-                 o.BuyerEmail.Equals(Auth.CurrentUser.Email, StringComparison.OrdinalIgnoreCase)) ? o : null;
+        loading = true;
+        // The API only returns the order if it belongs to this buyer
+        order = await Shop.GetOrderAsync(Id);
+        loading = false;
     }
 }
