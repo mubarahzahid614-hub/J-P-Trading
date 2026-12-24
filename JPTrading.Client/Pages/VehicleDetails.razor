@@ -2,13 +2,17 @@
 @inject VehicleService VehicleSvc
 @inject CurrencyService Currency
 @inject AuthService Auth
+@inject ShopApi Shop
 @inject NavigationManager Nav
-@inject StoreService StoreSvc
 
-@if (vehicle == null)
+@if (loading)
+{
+    <div class="container section"><p class="muted">Loading...</p></div>
+}
+else if (vehicle == null)
 {
     <div class="container section">
-        <div class="alert alert-error">Vehicle not found.</div>
+        <div class="alert alert-error">@(string.IsNullOrEmpty(loadError) ? "Vehicle not found." : loadError)</div>
         <a class="btn btn-navy" href="vehicles">Back to vehicles</a>
     </div>
 }
@@ -66,10 +70,17 @@ else
 
                     @if (!string.IsNullOrEmpty(message))
                     {
-                        <div class="alert alert-info">@message</div>
+                        <div class="alert @(isError ? "alert-error" : "alert-info")">@message</div>
                     }
 
-                    <button class="btn btn-primary btn-block" @onclick="Buy" disabled="@(vehicle.Status != "Available")">Request to Buy</button>
+                    @if (placedOrderId > 0)
+                    {
+                        <a class="btn btn-navy btn-block" style="margin-bottom:10px" href="buyer/orders/@placedOrderId">Track your order</a>
+                    }
+
+                    <button class="btn btn-primary btn-block" @onclick="Buy" disabled="@(vehicle.Status != "Available" || busy)">
+                        @(busy ? "Please wait..." : "Request to Buy")
+                    </button>
                 </div>
             </div>
         </div>
@@ -84,18 +95,34 @@ else
     [Parameter] public int Id { get; set; }
 
     private Vehicle? vehicle;
+    private bool loading = true;
+    private bool busy;
+    private bool isError;
+    private string loadError = "";
     private string message = "";
+    private int placedOrderId;
 
-    protected override void OnParametersSet()
+    protected override async Task OnParametersSetAsync()
     {
-        vehicle = VehicleSvc.GetById(Id);
+        loading = true;
         message = "";
+        placedOrderId = 0;
+
+        await Currency.EnsureLoadedAsync();
+
+        var (v, err) = await VehicleSvc.LoadOneAsync(Id);
+        vehicle = v;
+        loadError = err ?? "";
+        loading = false;
     }
 
     private void OnCountryChange(ChangeEventArgs e) => Currency.Select(e.Value?.ToString() ?? "");
 
-    private void Buy()
+    private async Task Buy()
     {
+        message = "";
+        isError = false;
+
         if (!Auth.IsLoggedIn)
         {
             Nav.NavigateTo("login");
@@ -105,11 +132,26 @@ else
         if (Auth.CurrentUser!.Role != "Buyer")
         {
             message = "Only buyer accounts can place orders.";
+            isError = true;
             return;
         }
 
-        var total = Currency.Convert(vehicle!.PriceJpy) + Currency.Duty(vehicle.PriceJpy);
-        var order = StoreSvc.CreateOrder(vehicle, Auth.CurrentUser, Currency.Selected, total);
-        Nav.NavigateTo($"buyer/orders/{order.Id}");
+        busy = true;
+        var res = await Shop.CreateOrderAsync(vehicle!.Id, Currency.Selected.Name);
+        busy = false;
+
+        if (!res.Ok || res.Data == null)
+        {
+            message = res.Error;
+            isError = true;
+            return;
+        }
+
+        placedOrderId = res.Data.Id;
+        message = $"Order #{placedOrderId} placed. We will confirm it soon.";
+
+        // The vehicle is now Reserved, so refresh it
+        var (updated, _) = await VehicleSvc.LoadOneAsync(vehicle.Id);
+        if (updated != null) vehicle = updated;
     }
 }
