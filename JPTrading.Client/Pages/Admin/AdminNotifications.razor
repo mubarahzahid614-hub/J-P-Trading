@@ -1,7 +1,6 @@
 ﻿@page "/admin/notifications"
 @layout AdminLayout
-@inject AuthService Auth
-@inject StoreService StoreSvc
+@inject ShopApi Shop
 
 <PageTitle>Send Notification | J.P Trading</PageTitle>
 
@@ -21,7 +20,7 @@
         <label>Send to</label>
         <select class="form-control" @bind="target">
             <option value="all">All buyers</option>
-            @foreach (var b in Auth.Buyers)
+            @foreach (var b in buyers)
             {
                 <option value="@b.Email">@b.FullName (@b.Email)</option>
             }
@@ -35,17 +34,21 @@
         <label>Message</label>
         <textarea class="form-control" rows="4" @bind="message"></textarea>
     </div>
-    <button class="btn btn-primary" @onclick="Send">Send notification</button>
+    <button class="btn btn-primary" @onclick="Send" disabled="@busy">@(busy ? "Sending..." : "Send notification")</button>
 </div>
 
 @code {
+    private List<BuyerSummary> buyers = new();
     private string target = "all";
     private string title = "";
     private string message = "";
     private string error = "";
     private string success = "";
+    private bool busy;
 
-    private void Send()
+    protected override async Task OnInitializedAsync() => buyers = await Shop.GetUsersAsync();
+
+    private async Task Send()
     {
         error = "";
         success = "";
@@ -56,14 +59,17 @@
             return;
         }
 
-        var recipients = target == "all"
-            ? Auth.Buyers.Select(b => b.Email).ToList()
-            : new List<string> { target };
+        busy = true;
+        var (sent, err) = await Shop.SendNotificationAsync(target, title.Trim(), message.Trim());
+        busy = false;
 
-        foreach (var email in recipients)
-            StoreSvc.AddNotification(email, title.Trim(), message.Trim());
+        if (err != null)
+        {
+            error = err;
+            return;
+        }
 
-        success = $"Notification sent to {recipients.Count} buyer(s).";
+        success = $"Notification sent to {sent} buyer(s).";
         title = "";
         message = "";
     }
