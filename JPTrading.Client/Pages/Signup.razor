@@ -1,5 +1,6 @@
 ﻿@page "/signup"
 @inject AuthService Auth
+@inject CurrencyService Currency
 @inject NavigationManager Nav
 @using System.ComponentModel.DataAnnotations
 
@@ -49,7 +50,9 @@
                 <InputText type="password" class="form-control" @bind-Value="model.ConfirmPassword" />
                 <ValidationMessage For="() => model.ConfirmPassword" />
             </div>
-            <button type="submit" class="btn btn-primary btn-block">Sign Up</button>
+            <button type="submit" class="btn btn-primary btn-block" disabled="@busy">
+                @(busy ? "Please wait..." : "Sign Up")
+            </button>
         </EditForm>
 
         <p class="auth-foot">Already have an account? <a href="login">Login</a></p>
@@ -59,21 +62,35 @@
 @code {
     private SignupModel model = new();
     private string error = "";
+    private bool busy;
 
-    private readonly string[] countries =
-        { "Pakistan", "Kenya", "Tanzania", "Uganda", "Zambia", "Bangladesh", "Sri Lanka", "United Kingdom", "UAE", "Other" };
-
-    private void DoSignup()
+    private List<string> countries = new()
     {
-        if (Auth.Register(model.FullName, model.Email, model.Country, model.Password))
+        "Pakistan", "Kenya", "Tanzania", "Uganda", "Zambia", "Bangladesh", "Sri Lanka", "United Kingdom", "UAE"
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Currency.EnsureLoadedAsync();
+        if (Currency.Countries.Any())
+            countries = Currency.Countries.Select(c => c.Name).ToList();
+    }
+
+    private async Task DoSignup()
+    {
+        busy = true;
+        error = "";
+
+        var err = await Auth.RegisterAsync(model.FullName, model.Email, model.Country, model.Password);
+        busy = false;
+
+        if (err != null)
         {
-            Auth.Login(model.Email, model.Password);
-            Nav.NavigateTo("buyer");
+            error = err;
+            return;
         }
-        else
-        {
-            error = "This email is already registered.";
-        }
+
+        Nav.NavigateTo("buyer");
     }
 
     public class SignupModel
