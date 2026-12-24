@@ -1,13 +1,16 @@
 ﻿@page "/buyer/orders"
 @layout BuyerLayout
-@inject AuthService Auth
-@inject StoreService StoreSvc
+@inject ShopApi Shop
 
 <PageTitle>My Orders | J.P Trading</PageTitle>
 
 <h2>My Orders</h2>
 
-@if (!orders.Any())
+@if (loading)
+{
+    <p class="muted">Loading...</p>
+}
+else if (!orders.Any())
 {
     <div class="alert alert-info">You have no orders yet. <a href="vehicles">Browse vehicles</a></div>
 }
@@ -26,7 +29,7 @@ else
                             <td>#@o.Id</td>
                             <td>@o.VehicleTitle</td>
                             <td>@o.Currency @o.TotalLocal.ToString("N0")</td>
-                            <td>@o.CreatedAt.ToString("dd MMM yyyy")</td>
+                            <td>@o.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")</td>
                             <td><StatusBadge Status="@o.Status" /></td>
                             <td><a class="btn btn-navy" href="buyer/orders/@o.Id">Track</a></td>
                         </tr>
@@ -39,9 +42,11 @@ else
 
 @code {
     private List<Order> orders = new();
+    private bool loading = true;
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
-        if (Auth.CurrentUser != null) orders = StoreSvc.OrdersFor(Auth.CurrentUser.Email);
+        orders = await Shop.MyOrdersAsync();
+        loading = false;
     }
 }
