@@ -1,7 +1,6 @@
 ﻿@page "/buyer/notifications"
 @layout BuyerLayout
-@inject AuthService Auth
-@inject StoreService StoreSvc
+@inject ShopApi Shop
 
 <PageTitle>Notifications | J.P Trading</PageTitle>
 
@@ -10,7 +9,11 @@
     <button class="btn btn-outline" @onclick="MarkAll">Mark all as read</button>
 </div>
 
-@if (!items.Any())
+@if (loading)
+{
+    <p class="muted" style="margin-top:12px">Loading...</p>
+}
+else if (!items.Any())
 {
     <div class="alert alert-info" style="margin-top:12px">No notifications yet.</div>
 }
@@ -18,10 +21,10 @@ else
 {
     @foreach (var n in items)
     {
-        <div class="card notif @(n.IsRead ? "" : "unread")" @onclick="() => Read(n.Id)">
+        <div class="card notif @(n.IsRead ? "" : "unread")" @onclick="() => Read(n)">
             <div class="row-between">
                 <b>@n.Title</b>
-                <span class="small muted">@n.CreatedAt.ToString("dd MMM yyyy, HH:mm")</span>
+                <span class="small muted">@n.CreatedAt.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</span>
             </div>
             <p style="margin:6px 0 0">@n.Message</p>
         </div>
@@ -30,24 +33,31 @@ else
 
 @code {
     private List<Notification> items = new();
+    private bool loading = true;
 
-    protected override void OnInitialized() => Load();
-
-    private void Load()
+    protected override async Task OnInitializedAsync()
     {
-        if (Auth.CurrentUser != null) items = StoreSvc.NotificationsFor(Auth.CurrentUser.Email);
+        await Load();
+        loading = false;
     }
 
-    private void Read(int id)
+    private async Task Load()
     {
-        StoreSvc.MarkRead(id);
-        Load();
+        items = await Shop.MyNotificationsAsync();
+        await Shop.RefreshUnreadAsync();
     }
 
-    private void MarkAll()
+    private async Task Read(Notification n)
     {
-        if (Auth.CurrentUser == null) return;
-        StoreSvc.MarkAllRead(Auth.CurrentUser.Email);
-        Load();
+        if (n.IsRead) return;
+
+        await Shop.MarkReadAsync(n.Id);
+        await Load();
+    }
+
+    private async Task MarkAll()
+    {
+        await Shop.MarkAllReadAsync();
+        await Load();
     }
 }
