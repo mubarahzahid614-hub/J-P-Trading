@@ -1,22 +1,31 @@
 ﻿@page "/admin/inquiries"
 @layout AdminLayout
-@inject StoreService StoreSvc
+@inject ShopApi Shop
 
 <PageTitle>Inquiries | J.P Trading</PageTitle>
 
 <h2>Buyer Inquiries</h2>
 
-@if (!StoreSvc.Inquiries.Any())
+@if (!string.IsNullOrEmpty(error))
+{
+    <div class="alert alert-error" style="margin-top:12px">@error</div>
+}
+
+@if (loading)
+{
+    <p class="muted" style="margin-top:12px">Loading...</p>
+}
+else if (!items.Any())
 {
     <div class="alert alert-info" style="margin-top:12px">No inquiries yet.</div>
 }
 
-@foreach (var i in StoreSvc.Inquiries.OrderBy(x => string.IsNullOrEmpty(x.Reply) ? 0 : 1).ThenByDescending(x => x.CreatedAt))
+@foreach (var i in items)
 {
     <div class="card" style="margin-top:14px">
         <div class="row-between">
             <b>@i.Subject</b>
-            <span class="small muted">@i.BuyerName • @i.CreatedAt.ToString("dd MMM yyyy")</span>
+            <span class="small muted">@i.BuyerName • @i.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")</span>
         </div>
         <p>@i.Message</p>
 
@@ -34,17 +43,28 @@
 }
 
 @code {
+    private List<Inquiry> items = new();
     private readonly Dictionary<int, string> drafts = new();
+    private string error = "";
+    private bool loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        items = await Shop.AllInquiriesAsync();
+        loading = false;
+    }
 
     private string GetDraft(int id) => drafts.TryGetValue(id, out var d) ? d : "";
 
     private void SetDraft(int id, string? text) => drafts[id] = text ?? "";
 
-    private void Send(int id)
+    private async Task Send(int id)
     {
         var text = GetDraft(id).Trim();
         if (text == "") return;
-        StoreSvc.ReplyToInquiry(id, text);
+
+        error = await Shop.ReplyAsync(id, text) ?? "";
         drafts.Remove(id);
+        items = await Shop.AllInquiriesAsync();
     }
 }
