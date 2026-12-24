@@ -1,0 +1,235 @@
+﻿@host = https://localhost:7244
+
+### ---------- B2: LOGIN ----------
+
+### Register a buyer
+POST {{host}}/api/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "Test Buyer",
+  "email": "test2@example.com",
+  "country": "Pakistan",
+  "password": "Test@1234"
+}
+
+### Login as admin (run this first for admin tests)
+# @name adminLogin
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@jptrading.com",
+  "password": "Admin@12345"
+}
+
+### Who am I (admin token)
+GET {{host}}/api/auth/me
+Authorization: Bearer {{adminLogin.response.body.$.token}}
+
+### Wrong password (should give 401)
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@jptrading.com",
+  "password": "wrong"
+}
+
+### ---------- B3: VEHICLES ----------
+
+### List all vehicles (public)
+GET {{host}}/api/vehicles
+
+### Search toyota (public)
+GET {{host}}/api/vehicles?search=toyota
+
+### SUVs, cheapest first (public)
+GET {{host}}/api/vehicles?bodyType=SUV&sort=low
+
+### One vehicle with auction notes (public)
+GET {{host}}/api/vehicles/1
+
+### Add a vehicle (admin)
+POST {{host}}/api/vehicles
+Authorization: Bearer {{adminLogin.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "make": "Nissan",
+  "model": "Serena",
+  "year": 2019,
+  "mileage": 41000,
+  "priceJpy": 1850000,
+  "fuelType": "Petrol",
+  "transmission": "Automatic",
+  "bodyType": "Van",
+  "color": "Silver",
+  "engineCc": 2000,
+  "location": "Tokyo",
+  "status": "Available",
+  "description": "Family van with sliding doors.",
+  "auctionHouse": "USS Tokyo",
+  "overallGrade": "4",
+  "exteriorGrade": "B",
+  "interiorGrade": "B",
+  "notes": [
+    { "japanese": "修復歴なし", "english": "No accident repair history" }
+  ]
+}
+
+### Change status of vehicle 1 to Sold (admin)
+PATCH {{host}}/api/vehicles/1/status
+Authorization: Bearer {{adminLogin.response.body.$.token}}
+Content-Type: application/json
+
+{ "status": "Sold" }
+
+### Delete vehicle 11, the one you just added (admin)
+DELETE {{host}}/api/vehicles/11
+Authorization: Bearer {{adminLogin.response.body.$.token}}
+
+### Add without token (should give 401)
+POST {{host}}/api/vehicles
+Content-Type: application/json
+
+{ "make": "X", "model": "Y", "year": 2020, "priceJpy": 1000 }
+### ---------- B4: ORDERS AND MORE ----------
+
+### Login as buyer
+# @name buyerLogin
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "test2@example.com", "password": "Test@1234" }
+
+### Countries (public)
+GET {{host}}/api/countries
+
+### Buyer places an order (vehicle 2, Pakistan)
+POST {{host}}/api/orders
+Authorization: Bearer {{buyerLogin.response.body.$.token}}
+Content-Type: application/json
+
+{ "vehicleId": 2, "country": "Pakistan" }
+
+### Buyer's own orders
+GET {{host}}/api/orders/mine
+Authorization: Bearer {{buyerLogin.response.body.$.token}}
+
+### Same vehicle again (should give 409, it is Reserved now)
+POST {{host}}/api/orders
+Authorization: Bearer {{buyerLogin.response.body.$.token}}
+Content-Type: application/json
+
+{ "vehicleId": 2, "country": "Pakistan" }
+
+### Admin sees all orders
+GET {{host}}/api/orders
+Authorization: Bearer {{adminLogin.response.body.$.token}}
+
+### Admin changes order 1 to Confirmed
+PATCH {{host}}/api/orders/1/status
+Authorization: Bearer {{adminLogin.response.body.$.token}}
+Content-Type: application/json
+
+{ "status": "Confirmed" }
+
+### Buyer's notifications
+GET {{host}}/api/notifications/mine
+Authorization: Bearer {{buyerLogin.response.body.$.token}}
+
+### Buyer unread count
+GET {{host}}/api/notifications/unread-count
+Authorization: Bearer {{buyerLogin.response.body.$.token}}
+
+### Buyer marks all as read
+POST {{host}}/api/notifications/read-all
+Authorization: Bearer {{buyerLogin.response.body.$.token}}
+
+### Admin sends a notification to all buyers
+POST {{host}}/api/notifications/send
+Authorization: Bearer {{adminLogin.response.body.$.token}}
+Content-Type: application/json
+
+{ "target": "all", "title": "Welcome", "message": "New cars arrived this week." }
+
+### Buyer sends an inquiry
+POST {{host}}/api/inquiries
+Authorization: Bearer {{buyerLogin.response.body.$.token}}
+Content-Type: application/json
+
+{ "subject": "Shipping time", "message": "How long does shipping to Karachi take?" }
+
+### Admin sees inquiries
+GET {{host}}/api/inquiries
+Authorization: Bearer {{adminLogin.response.body.$.token}}
+
+### Admin replies to inquiry 1
+POST {{host}}/api/inquiries/1/reply
+Authorization: Bearer {{adminLogin.response.body.$.token}}
+Content-Type: application/json
+
+{ "reply": "About 4 to 6 weeks." }
+
+### Review before delivery (should give 400)
+POST {{host}}/api/reviews
+Authorization: Bearer {{buyerLogin.response.body.$.token}}
+Content-Type: application/json
+
+{ "orderId": 1, "rating": 5, "comment": "Great car" }
+
+### Admin marks order 1 Delivered
+PATCH {{host}}/api/orders/1/status
+Authorization: Bearer {{adminLogin.response.body.$.token}}
+Content-Type: application/json
+
+{ "status": "Delivered" }
+
+### Review after delivery (should work)
+POST {{host}}/api/reviews
+Authorization: Bearer {{buyerLogin.response.body.$.token}}
+Content-Type: application/json
+
+{ "orderId": 1, "rating": 5, "comment": "Great car, arrived safely." }
+
+### Admin sees reviews
+GET {{host}}/api/reviews
+Authorization: Bearer {{adminLogin.response.body.$.token}}
+
+### Bank details (any logged in user)
+GET {{host}}/api/bank
+Authorization: Bearer {{buyerLogin.response.body.$.token}}
+
+### Admin updates bank
+PUT {{host}}/api/bank
+Authorization: Bearer {{adminLogin.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "bankName": "Mitsui Sumitomo Bank",
+  "accountTitle": "J.P Trading Co. Ltd",
+  "accountNumber": "9999999999",
+  "iban": "JP00 0000 0000 0000 0000 00",
+  "swiftCode": "SMBCJPJT",
+  "branch": "Tokyo Branch"
+}
+
+### Admin adds a country
+POST {{host}}/api/countries
+Authorization: Bearer {{adminLogin.response.body.$.token}}
+Content-Type: application/json
+
+{ "name": "Nepal", "currency": "NPR", "ratePerJpy": 0.9, "dutyPercent": 40 }
+
+### Admin stats
+GET {{host}}/api/admin/stats
+Authorization: Bearer {{adminLogin.response.body.$.token}}
+
+### Admin users list
+GET {{host}}/api/admin/users
+Authorization: Bearer {{adminLogin.response.body.$.token}}
+
+### Buyer tries an admin API (should give 403)
+GET {{host}}/api/admin/stats
+Authorization: Bearer {{buyerLogin.response.body.$.token}}
