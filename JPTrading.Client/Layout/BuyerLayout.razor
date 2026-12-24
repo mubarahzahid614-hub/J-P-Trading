@@ -1,7 +1,7 @@
 ﻿@inherits LayoutComponentBase
 @implements IDisposable
 @inject AuthService Auth
-@inject StoreService StoreSvc
+@inject ShopApi Shop
 @inject NavigationManager Nav
 
 <NavBar />
@@ -22,9 +22,9 @@
             <NavLink href="buyer/orders">📦 My Orders</NavLink>
             <NavLink href="buyer/notifications">
                 <span>🔔 Notifications</span>
-                @if (unread > 0)
+                @if (Shop.UnreadCount > 0)
                 {
-                    <span class="count-pill">@unread</span>
+                    <span class="count-pill">@Shop.UnreadCount</span>
                 }
             </NavLink>
             <NavLink href="buyer/bank">🏦 Bank Details</NavLink>
@@ -40,15 +40,18 @@
 }
 
 @code {
-    private int unread => Auth.CurrentUser == null ? 0 : StoreSvc.UnreadCount(Auth.CurrentUser.Email);
-
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
         Auth.OnChange += Refresh;
-        StoreSvc.OnChange += Refresh;
+        Shop.OnChange += Refresh;
 
         if (!Auth.IsLoggedIn || Auth.CurrentUser!.Role != "Buyer")
+        {
             Nav.NavigateTo("login");
+            return;
+        }
+
+        await Shop.RefreshUnreadAsync();
     }
 
     private void Refresh() => InvokeAsync(StateHasChanged);
@@ -56,6 +59,6 @@
     public void Dispose()
     {
         Auth.OnChange -= Refresh;
-        StoreSvc.OnChange -= Refresh;
+        Shop.OnChange -= Refresh;
     }
 }
