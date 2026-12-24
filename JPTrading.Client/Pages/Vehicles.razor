@@ -47,20 +47,31 @@
         </select>
     </div>
 
-    <p class="muted">@Filtered.Count() vehicle(s) found</p>
-
-    @if (!Filtered.Any())
+    @if (loading)
     {
-        <div class="alert alert-info">No vehicles match your search.</div>
+        <p class="muted">Loading vehicles...</p>
+    }
+    else if (!string.IsNullOrEmpty(error))
+    {
+        <div class="alert alert-error">@error</div>
     }
     else
     {
-        <div class="grid-3">
-            @foreach (var v in Filtered)
-            {
-                <VehicleCard Vehicle="v" />
-            }
-        </div>
+        <p class="muted">@Filtered.Count() vehicle(s) found</p>
+
+        @if (!Filtered.Any())
+        {
+            <div class="alert alert-info">No vehicles match your search.</div>
+        }
+        else
+        {
+            <div class="grid-3">
+                @foreach (var v in Filtered)
+                {
+                    <VehicleCard Vehicle="v" />
+                }
+            </div>
+        }
     }
 </div>
 
@@ -71,17 +82,25 @@
     private List<string> makes = new();
     private List<string> bodyTypes = new();
 
+    private bool loading = true;
+    private string error = "";
+
     private string searchText = "";
     private string make = "";
     private string bodyType = "";
     private int maxPrice = 0;
     private string sort = "new";
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
+        await Currency.EnsureLoadedAsync();
+
+        error = await VehicleSvc.LoadAsync() ?? "";
         all = VehicleSvc.GetAll();
         makes = all.Select(v => v.Make).Distinct().OrderBy(x => x).ToList();
         bodyTypes = all.Select(v => v.BodyType).Distinct().OrderBy(x => x).ToList();
+
+        loading = false;
     }
 
     protected override void OnParametersSet()
