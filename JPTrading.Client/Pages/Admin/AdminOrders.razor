@@ -1,6 +1,6 @@
 ﻿@page "/admin/orders"
 @layout AdminLayout
-@inject StoreService StoreSvc
+@inject ShopApi Shop
 
 <PageTitle>Orders | J.P Trading</PageTitle>
 
@@ -15,7 +15,16 @@
     </select>
 </div>
 
-@if (!Filtered.Any())
+@if (!string.IsNullOrEmpty(error))
+{
+    <div class="alert alert-error" style="margin-top:12px">@error</div>
+}
+
+@if (loading)
+{
+    <p class="muted" style="margin-top:12px">Loading...</p>
+}
+else if (!Filtered.Any())
 {
     <div class="alert alert-info" style="margin-top:12px">No orders found.</div>
 }
@@ -35,7 +44,7 @@ else
                             <td>@o.BuyerName<br /><span class="small muted">@o.BuyerEmail</span></td>
                             <td>@o.VehicleTitle</td>
                             <td>@o.Currency @o.TotalLocal.ToString("N0")</td>
-                            <td>@o.CreatedAt.ToString("dd MMM yyyy")</td>
+                            <td>@o.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")</td>
                             <td>
                                 <select class="form-control form-sm" value="@o.Status" @onchange="e => Change(o, e)">
                                     @foreach (var s in Order.Steps)
@@ -54,17 +63,27 @@ else
 }
 
 @code {
+    private List<Order> orders = new();
     private string filter = "";
+    private string error = "";
+    private bool loading = true;
 
     private IEnumerable<Order> Filtered =>
-        StoreSvc.Orders
-            .Where(o => filter == "" || o.Status == filter)
-            .OrderByDescending(o => o.CreatedAt);
+        orders.Where(o => filter == "" || o.Status == filter)
+              .OrderByDescending(o => o.CreatedAt);
 
-    private void Change(Order o, ChangeEventArgs e)
+    protected override async Task OnInitializedAsync()
+    {
+        orders = await Shop.AllOrdersAsync();
+        loading = false;
+    }
+
+    private async Task Change(Order o, ChangeEventArgs e)
     {
         var status = e.Value?.ToString();
-        if (!string.IsNullOrEmpty(status) && status != o.Status)
-            StoreSvc.SetStatus(o.Id, status);
+        if (string.IsNullOrEmpty(status) || status == o.Status) return;
+
+        error = await Shop.SetOrderStatusAsync(o.Id, status) ?? "";
+        orders = await Shop.AllOrdersAsync();
     }
 }
