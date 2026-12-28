@@ -898,3 +898,31 @@ h1, h2, h3, h4 {
     .install-btn:hover {
         background: var(--red-dark);
     }
+/* Vehicle photos */
+.vcard-img {
+    overflow: hidden;
+}
+
+    .vcard-img img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+.detail-img {
+    overflow: hidden;
+}
+
+    .detail-img img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+.photo-preview {
+    display: block;
+    max-width: 320px;
+    width: 100%;
+    border-radius: 10px;
+    margin-bottom: 10px;
+}
