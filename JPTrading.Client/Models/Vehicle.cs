@@ -16,9 +16,11 @@ public class Vehicle
     public string Location { get; set; } = "";
     public string Status { get; set; } = "Available";
     public string Description { get; set; } = "";
+    public string ImageUrl { get; set; } = "";
     public AuctionSheet Sheet { get; set; } = new();
 
     public string Title => $"{Year} {Make} {Model}";
+
     public Vehicle Clone() => new()
     {
         Id = Id,
@@ -35,6 +37,7 @@ public class Vehicle
         Location = Location,
         Status = Status,
         Description = Description,
+        ImageUrl = ImageUrl,
         Sheet = new AuctionSheet
         {
             AuctionHouse = Sheet.AuctionHouse,
@@ -45,7 +48,7 @@ public class Vehicle
         }
     };
 }
-   
+
 public class AuctionSheet
 {
     public string AuctionHouse { get; set; } = "";
