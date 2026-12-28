@@ -57,6 +57,4 @@ public class CurrencyService
 
     public string Format(decimal jpy, Country? country = null)
         => $"{(country ?? Selected).Currency} {Convert(jpy, country):N0}";
-
-    
 }
