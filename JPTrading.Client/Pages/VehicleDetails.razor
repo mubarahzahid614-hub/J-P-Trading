@@ -26,7 +26,16 @@ else
 
         <div class="detail-grid">
             <div>
-                <div class="detail-img"><span>🚗</span></div>
+                <div class="detail-img">
+                    @if (!string.IsNullOrEmpty(vehicle.ImageUrl))
+                    {
+                        <img src="@vehicle.ImageUrl" alt="@vehicle.Title" />
+                    }
+                    else
+                    {
+                        <span>🚗</span>
+                    }
+                </div>
 
                 <div class="card" style="margin-top:20px">
                     <h3>Specifications</h3>
