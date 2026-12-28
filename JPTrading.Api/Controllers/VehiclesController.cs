@@ -13,6 +13,9 @@ public class VehiclesController : ControllerBase
 {
     private static readonly string[] Statuses = { "Available", "Reserved", "Sold" };
 
+    private static bool IsValidImage(string? url) =>
+        string.IsNullOrEmpty(url) || (url.StartsWith("/uploads/") && !url.Contains(".."));
+
     private readonly AppDbContext _db;
 
     public VehiclesController(AppDbContext db) => _db = db;
@@ -69,6 +72,9 @@ public class VehiclesController : ControllerBase
     [HttpPost]
     public async Task<ActionResult<VehicleDto>> Create(VehicleRequest req)
     {
+        if (!IsValidImage(req.ImageUrl))
+            return BadRequest(new { message = "Invalid image address." });
+
         if (!Statuses.Contains(req.Status))
             return BadRequest(new { message = "Status must be Available, Reserved or Sold." });
 
@@ -84,6 +90,9 @@ public class VehiclesController : ControllerBase
     [HttpPut("{id:int}")]
     public async Task<ActionResult<VehicleDto>> Update(int id, VehicleRequest req)
     {
+        if (!IsValidImage(req.ImageUrl))
+            return BadRequest(new { message = "Invalid image address." });
+
         if (!Statuses.Contains(req.Status))
             return BadRequest(new { message = "Status must be Available, Reserved or Sold." });
 
