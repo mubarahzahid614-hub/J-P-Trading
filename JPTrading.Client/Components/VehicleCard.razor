@@ -3,7 +3,14 @@
 <div class="card vcard">
     <div class="vcard-img">
         <span class="badge @(Vehicle.Status == "Available" ? "badge-green" : "badge-gray")">@Vehicle.Status</span>
-        <span class="vcard-emoji">🚗</span>
+        @if (!string.IsNullOrEmpty(Vehicle.ImageUrl))
+        {
+            <img src="@Vehicle.ImageUrl" alt="@Vehicle.Title" loading="lazy" />
+        }
+        else
+        {
+            <span class="vcard-emoji">🚗</span>
+        }
     </div>
     <div class="vcard-body">
         <h3>@Vehicle.Title</h3>
