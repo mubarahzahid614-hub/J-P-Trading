@@ -45,6 +45,7 @@ public class ApiVehicle
         Location = a.Location,
         Status = a.Status,
         Description = a.Description,
+        ImageUrl = a.ImageUrl,
         Sheet = new AuctionSheet
         {
             AuctionHouse = a.AuctionHouse,
@@ -71,6 +72,7 @@ public class ApiVehicle
         Location = v.Location,
         Status = v.Status,
         Description = v.Description,
+        ImageUrl = v.ImageUrl,
         AuctionHouse = v.Sheet.AuctionHouse,
         OverallGrade = v.Sheet.OverallGrade,
         ExteriorGrade = v.Sheet.ExteriorGrade,
