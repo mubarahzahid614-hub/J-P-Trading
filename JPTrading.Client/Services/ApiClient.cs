@@ -10,6 +10,11 @@ public class TokenStore
     public string? Token { get; set; }
 }
 
+public class UploadResult
+{
+    public string Url { get; set; } = "";
+}
+
 public class ApiResult<T>
 {
     public bool Ok { get; set; }
@@ -85,6 +90,54 @@ public class ApiClient
         catch (Exception)
         {
             return new ApiResult<bool> { Ok = false, Error = OtherError };
+        }
+    }
+
+    // "/uploads/abc.jpg" -> "https://localhost:7244/uploads/abc.jpg"
+    public string AbsoluteUrl(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return "";
+        if (path.StartsWith("http", StringComparison.OrdinalIgnoreCase)) return path;
+        return new Uri(_http.BaseAddress!, path).ToString();
+    }
+
+    // The reverse: the database stores only "/uploads/abc.jpg"
+    public string RelativeUrl(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return "";
+        var baseUrl = _http.BaseAddress!.ToString().TrimEnd('/');
+        return url.StartsWith(baseUrl, StringComparison.OrdinalIgnoreCase) ? url[baseUrl.Length..] : url;
+    }
+
+    public async Task<ApiResult<UploadResult>> UploadAsync(string url, Stream stream, string fileName, string contentType)
+    {
+        try
+        {
+            using var content = new MultipartFormDataContent();
+            var fileContent = new StreamContent(stream);
+            fileContent.Headers.ContentType = new MediaTypeHeaderValue(
+                string.IsNullOrWhiteSpace(contentType) ? "application/octet-stream" : contentType);
+            content.Add(fileContent, "file", fileName);
+
+            using var req = new HttpRequestMessage(HttpMethod.Post, url) { Content = content };
+            if (!string.IsNullOrEmpty(_tokens.Token))
+                req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _tokens.Token);
+
+            using var res = await _http.SendAsync(req);
+
+            if (!res.IsSuccessStatusCode)
+                return new ApiResult<UploadResult> { Ok = false, Status = (int)res.StatusCode, Error = await ReadError(res) };
+
+            var data = await res.Content.ReadFromJsonAsync<UploadResult>();
+            return new ApiResult<UploadResult> { Ok = true, Status = (int)res.StatusCode, Data = data };
+        }
+        catch (HttpRequestException)
+        {
+            return new ApiResult<UploadResult> { Ok = false, Error = NetworkError };
+        }
+        catch (Exception)
+        {
+            return new ApiResult<UploadResult> { Ok = false, Error = OtherError };
         }
     }
 

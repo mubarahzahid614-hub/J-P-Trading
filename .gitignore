@@ -10,3 +10,4 @@ obj/
 *.db-wal
 .vs/
 *.user
+JPTrading.Api/Uploads/
